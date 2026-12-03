@@ -3,13 +3,14 @@
 <DESCRIPTION>
 Decode most of NMEA 2000 PGN.
 </DESCRIPTION>
-<VERSION> 0.3 </VERSION>
+<VERSION> 0.4 </VERSION>
 <AUTHOR_NAME> Corentin MARAVAT, Nicolas BASTIT </AUTHOR_NAME>
 <AUTHOR_URL> contact@ikalogic.com </AUTHOR_URL>
 <HELP_URL> https://github.com/ikalogic/ScanaStudio-scripts-v3/wiki </HELP_URL>
 <COPYRIGHT> Copyright Ikalogic SAS </COPYRIGHT>
 <LICENSE> This code is distributed under the terms of the GNU General Public License GPLv3 </LICENSE>
 <RELEASE_NOTES>
+V0.4:  Fixed two Data packets starting at sample 0 (COG & SOG rapid update, GNSS DOPs).
 V0.3:  Offers to configure the NMEA 2000 trigger once added (ScanaStudio v6).
 V0.2:  Decodes while the capture is running, not only the data present at the first call.
 V0.1:  Initial release.
@@ -17375,7 +17376,7 @@ function COG_SOG_Rapid_Update(decoder_items) //129026
             // Packet View
             ScanaStudio.packet_view_add_packet(false,
                 decoder_items.channel_index,
-                decoder_items.Start_sample_index,
+                decoder_items.start_sample_index,
                 end_item,
                 "Data",
                 ("COG Reference : " + str),
@@ -17865,7 +17866,7 @@ function GNSS_DOPs(decoder_items) //129539
             // Packet View
             ScanaStudio.packet_view_add_packet(false,
                 decoder_items.channel_index,
-                decoder_items.Start_sample_index,
+                decoder_items.start_sample_index,
                 end_item,
                 "Data",
                 ("Desired Mode : " + str),
