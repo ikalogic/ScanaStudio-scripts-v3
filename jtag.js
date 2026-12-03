@@ -3,7 +3,7 @@
 <DESCRIPTION>
 JTAG (named after the Joint Test Action Group which codified it) is an industry standard for verifying designs and testing printed circuit boards after manufacture.
 </DESCRIPTION>
-<VERSION> 0.42 </VERSION>
+<VERSION> 0.43 </VERSION>
 <AUTHOR_NAME>  Nicolas BASTIT </AUTHOR_NAME>
 <AUTHOR_URL> n.bastit@ikalogic.com </AUTHOR_URL>
 <COPYRIGHT> Copyright Nicolas BASTIT </COPYRIGHT>
@@ -11,6 +11,7 @@ JTAG (named after the Joint Test Action Group which codified it) is an industry 
 of the GNU General Public License GPLv3 </LICENSE>
 <HELP_URL> https://github.com/ikalogic/ScanaStudio-scripts-v3/wiki </HELP_URL>
 <RELEASE_NOTES>
+V0.43: Fixed demo signals failing before the first decoding.
 V0.42: Fixed the EXIT1-DR state item placing its sample point at sample 0.
 V0.41: Fixed live decoding inventing a TCK edge at the end of the received samples.
 V0.40: Fixed builder.
@@ -755,7 +756,7 @@ function on_build_demo_signals()
     );
     jtag_builder.put_silence(0.01);
 
-    while( ScanaStudio.builder_get_samples_acc(ch_tck) < samples_to_build )
+    while( ScanaStudio.builder_get_samples_acc(jtag_builder.ch_tck) < samples_to_build )
     {
         var rng_ir_dr =  Math.floor(Math.random()*3);
         var rng_nbr_data = Math.floor(Math.random()*5) + 1;
