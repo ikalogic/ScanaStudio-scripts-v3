@@ -5,13 +5,14 @@ DMX512 (Digital Multiplex) is a standard for digital communication networks that
 Signals are based on UART.
 DMX512-A include RDM improvement that allow bidirectional communication between slaves devices and the master.
 </DESCRIPTION>
-<VERSION> 0.77 </VERSION>
+<VERSION> 0.78 </VERSION>
 <AUTHOR_NAME>  Nicolas BASTIT </AUTHOR_NAME>
 <AUTHOR_URL> n.bastit@ikalogic.com </AUTHOR_URL>
 <COPYRIGHT> Copyright Nicolas BASTIT </COPYRIGHT>
 <LICENSE>  This code is distributed under the terms
 of the GNU General Public License GPLv3 </LICENSE>
 <RELEASE_NOTES>
+V0.78: Fixed the start code being lost when decoding resumes right after a BREAK.
 V0.77: A frame stays open until the next BREAK while the capture is running.
 V0.76: Fixed an endless loop when a BREAK cut an RDM or Discovery frame short.
 V0.75: Improved decoding speed.
@@ -274,7 +275,10 @@ function on_decode_signals (resume)
                             trame = [];
                             last_i = 0;
                             trame_started = true;
-                            ignore_item = true;
+                            // the item this search ran for belongs to the new
+                            // frame when it starts after the MAB (a pass that
+                            // resumes right after the BREAK)
+                            ignore_item = (uart_items[j].start_sample_index < trs.sample_index);
                             break;
                         }
                     }
