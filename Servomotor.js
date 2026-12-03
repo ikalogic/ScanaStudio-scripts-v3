@@ -3,13 +3,14 @@
 <DESCRIPTION>
 Decode servomotor command signal.
 </DESCRIPTION>
-<VERSION> 2.2 </VERSION>
+<VERSION> 2.3 </VERSION>
 <AUTHOR_NAME> Corentin Maravat, Nicolas BASTIT </AUTHOR_NAME>
 <AUTHOR_URL> contact@ikalogic.com </AUTHOR_URL>
 <HELP_URL> https://github.com/ikalogic/ScanaStudio-scripts-v3/wiki </HELP_URL>
 <COPYRIGHT> Copyright Ikalogic SAS </COPYRIGHT>
 <LICENSE> This code is distributed under the terms of the GNU General Public License GPLv3 </LICENSE>
 <RELEASE_NOTES>
+V2.3: The last pulses of a capture are decoded (the last 20 ms used to be ignored, and the last period had no rising edge to close it).
 V2.2: Offers to configure the servomotor trigger once added (ScanaStudio v6).
 V2.1: Fixed a syntax error that prevented the script from loading.
 V2.0: Added VAC
@@ -140,6 +141,7 @@ function on_decode_signals(resume)
           ScanaStudio.vac_set_size(3, 5);
       }
       //init global variables
+      first_period = true;
       state_machine = 0;
       total_range = pulse_max - pulse_min;
       sample_per_period = sampling_rate/frequency;
@@ -152,165 +154,143 @@ function on_decode_signals(resume)
   }
   while (ScanaStudio.abort_is_requested() == false)
   {
-      // ScanaStudio.console_info_msg(".");
-      if (!ScanaStudio.trs_is_not_last(ch_servo))
+      if (servo_step())
       {
-          break;
-      }
-      while (ScanaStudio.trs_is_not_last(ch_servo) && (trs.sample_index + delta_samples) < ScanaStudio.get_available_samples(ch_servo))
-      {
-          switch (state_machine)
+          if (!ScanaStudio.trs_is_not_last(ch_servo))
           {
-              case 0 : //Searching the rising edge
-              {
-                  if (trs.value == 1) //Rising edge
-                  {
-                          start_high = trs.sample_index;
-                          tmp_trs_sample_index = trs.sample_index;
-                          while( (tmp_trs_sample_index == trs.sample_index) && (ScanaStudio.trs_is_not_last(ch_servo) == true) )
-                          {
-                              trs = ScanaStudio.trs_get_next(ch_servo);
-                          }
-                          state_machine = 1;
-                          break;
-                  }
-                  else
-                  {
-                      if (!ScanaStudio.trs_is_not_last(ch_servo))
-                      {
-                          break;
-                      }
-                      trs = ScanaStudio.trs_get_next(ch_servo);
-                  }
-                  break;
-              }//end case 0
-              case 1 :
-              {
-                  if (trs.value == 0)
-                  {
-                      end_high = trs.sample_index;
-                      var pulse_length = end_high - start_high;
-                      if (display == 0)
-                      {
-                          angle = ((pulse_length/sampling_rate) - pulse_min)*angle_range/total_range;
-                          unit = " °";
-                          if (angle_disp_deg)
-                          {
-                              ScanaStudio.vac_append_sample(0, end_high, angle);
-                          }
-                      }
-                      else
-                      {
-                          angle = ((pulse_length/sampling_rate) - pulse_min)/total_range*100;
-                          unit = " %";
-                          if (angle_disp_percent)
-                          {
-                              ScanaStudio.vac_append_sample(1, end_high, angle);
-                          }
-                      }
-                      state_machine = 2;
-                  }
-                  else
-                  {
-                      if (!ScanaStudio.trs_is_not_last(ch_servo))
-                      {
-                          break;
-                      }
-                      trs = ScanaStudio.trs_get_next(ch_servo);
-                  }
-                  break;
-              }
-              case 2 :
-              {
-                  if (trs.value == 1)
-                  {
-                      if (type == 0) // Angle
-                      {
-                          if (first_period == true)
-                          {
-                              if (trs.value == 1)
-                              {
-                                  var test = ScanaStudio.dec_item_new(ch_servo,start_high,trs.sample_index - 1);
-                                  ScanaStudio.dec_item_add_content("Angle : " + angle.toFixed(2) + unit);
-                                  ScanaStudio.dec_item_add_content(angle.toFixed(2) + unit);
-                                  ScanaStudio.dec_item_end();
-                                  first_period = false;
-                                  if (speed_display)
-                                  {
-                                      ScanaStudio.vac_append_sample(2, trs.sample_index, speed);
-                                  }
-                              }
-                          }
-                          else
-                          {
-                              speed = (start_high-last_start_high)/sampling_rate*60/(Math.abs(angle - last_angle));
-                              if (speed_display)
-                              {
-                                  ScanaStudio.vac_append_sample(2, trs.sample_index, speed);
-                              }
-                              if (trs.value == 1)
-                              {
-                                  ScanaStudio.dec_item_new(ch_servo,start_high,trs.sample_index - 1);
-                                  if ((angle > last_angle - 0.02) && (angle < last_angle + 0.02))
-                                  {
-                                      ScanaStudio.dec_item_add_content("Angle : " + angle.toFixed(2) + unit + "and speed : no movement");
-                                      ScanaStudio.dec_item_add_content(angle.toFixed(2) + unit);
+              break;
+          }
+          trs = ScanaStudio.trs_get_next(ch_servo);
+      }
+  }
 
-                                  }
-                                  else
-                                  {
-                                      ScanaStudio.dec_item_add_content("Angle : " + angle.toFixed(2) + unit + " and speed : " + speed.toFixed(4) + " sec/60°");
-                                      ScanaStudio.dec_item_add_content(angle.toFixed(2) + unit + ", " + speed.toFixed(4) + " sec/60°");
-                                      ScanaStudio.dec_item_add_content(angle.toFixed(2) + unit);
-                                  }
-                                  ScanaStudio.dec_item_end();
-                              }
-                          }
-                      }
-                      else
-                      {
-                          speed_percentage = (pulse_length/sampling_rate - (pulse_min + 0.5*total_range))/(0.5*total_range)*100;
-                          ScanaStudio.dec_item_new(ch_servo,start_high,trs.sample_index - 1);
-                          if (speed_display_perc)
-                          {
-                              ScanaStudio.vac_append_sample(3, trs.sample_index, Math.abs(speed_percentage));
-                          }
-                          if (speed_percentage < 0)
-                          {
-                              speed_percentage = Math.abs(speed_percentage);
-                              ScanaStudio.dec_item_add_content("Direction : Counter-Clockwise , Speed : " + speed_percentage.toFixed(2) + "%");
-                              ScanaStudio.dec_item_add_content("Counter-Clockwise , Speed : " + speed_percentage.toFixed(2) + "%");
-                              ScanaStudio.dec_item_add_content("Counter-Clockwise, " + speed_percentage.toFixed(2) + "%");
-                              ScanaStudio.dec_item_add_content("-" + speed_percentage.toFixed(2) + "%");
-                          }
-                          else
-                          {
-                              ScanaStudio.dec_item_add_content("Direction : Clockwise , Speed : " + speed_percentage.toFixed(2) + "%");
-                              ScanaStudio.dec_item_add_content("Clockwise , Speed : " + speed_percentage.toFixed(2) + "%");
-                              ScanaStudio.dec_item_add_content("Clockwise, " + speed_percentage.toFixed(2) + "%");
-                              ScanaStudio.dec_item_add_content("+" + speed_percentage.toFixed(2) + "%");
-                          }
-                          ScanaStudio.dec_item_end();
-                      }
-                      last_angle = angle;
-                      last_start_high = start_high;
-                      state_machine = 0;
-                  }
-                  else
-                  {
-                      if (!ScanaStudio.trs_is_not_last(ch_servo))
-                      {
-                          break;
-                      }
-                      trs = ScanaStudio.trs_get_next(ch_servo);
-                  }
-                  break;
-              }
-          }//end switch (state_machine)
-      }//end while (ScanaStudio.trs_is_not_last(ch_servo) && trs.sample_index + 20e-3 < ScanaStudio.get_available_samples(ch_servo))
-      break;
-  }//end while (ScanaStudio.abort_is_requested() == false)
+  // No rising edge closed the last pulse: once a whole period has elapsed
+  // since it rose, none will before the capture ends.
+  if ((state_machine == 2) && (ScanaStudio.get_available_samples(ch_servo) - start_high >= sample_per_period))
+  {
+      emit_pulse_item(Math.floor(start_high + sample_per_period));
+      state_machine = 0;
+  }
 }//end function on_decode_signals
+
+// Processes `trs`; returns true when the next transition is needed. Processing
+// the same transition twice (on resume) is harmless.
+function servo_step()
+{
+  switch (state_machine)
+  {
+      case 0 : //Searching the rising edge
+          if (trs.value == 1)
+          {
+              start_high = trs.sample_index;
+              state_machine = 1;
+          }
+          return true;
+      case 1 : //Searching the falling edge
+          if (trs.value == 0)
+          {
+              end_high = trs.sample_index;
+              var pulse_length = end_high - start_high;
+              if (display == 0)
+              {
+                  angle = ((pulse_length/sampling_rate) - pulse_min)*angle_range/total_range;
+                  unit = " °";
+                  if (angle_disp_deg)
+                  {
+                      ScanaStudio.vac_append_sample(0, end_high, angle);
+                  }
+              }
+              else
+              {
+                  angle = ((pulse_length/sampling_rate) - pulse_min)/total_range*100;
+                  unit = " %";
+                  if (angle_disp_percent)
+                  {
+                      ScanaStudio.vac_append_sample(1, end_high, angle);
+                  }
+              }
+              state_machine = 2;
+          }
+          return true;
+      default : //Searching the next rising edge, which ends the period
+          if (trs.value == 1)
+          {
+              emit_pulse_item(trs.sample_index);
+              state_machine = 0;
+              return false;
+          }
+          return true;
+  }
+}
+
+// One item per period: from the pulse's rising edge to the next one.
+function emit_pulse_item(next_rise)
+{
+  var pulse_length = end_high - start_high;
+  if (type == 0) // Angle
+  {
+      if (first_period == true)
+      {
+          ScanaStudio.dec_item_new(ch_servo,start_high,next_rise - 1);
+          ScanaStudio.dec_item_add_content("Angle : " + angle.toFixed(2) + unit);
+          ScanaStudio.dec_item_add_content(angle.toFixed(2) + unit);
+          ScanaStudio.dec_item_end();
+          first_period = false;
+          if (speed_display)
+          {
+              ScanaStudio.vac_append_sample(2, next_rise, speed);
+          }
+      }
+      else
+      {
+          speed = (start_high-last_start_high)/sampling_rate*60/(Math.abs(angle - last_angle));
+          if (speed_display)
+          {
+              ScanaStudio.vac_append_sample(2, next_rise, speed);
+          }
+          ScanaStudio.dec_item_new(ch_servo,start_high,next_rise - 1);
+          if ((angle > last_angle - 0.02) && (angle < last_angle + 0.02))
+          {
+              ScanaStudio.dec_item_add_content("Angle : " + angle.toFixed(2) + unit + "and speed : no movement");
+              ScanaStudio.dec_item_add_content(angle.toFixed(2) + unit);
+          }
+          else
+          {
+              ScanaStudio.dec_item_add_content("Angle : " + angle.toFixed(2) + unit + " and speed : " + speed.toFixed(4) + " sec/60°");
+              ScanaStudio.dec_item_add_content(angle.toFixed(2) + unit + ", " + speed.toFixed(4) + " sec/60°");
+              ScanaStudio.dec_item_add_content(angle.toFixed(2) + unit);
+          }
+          ScanaStudio.dec_item_end();
+      }
+  }
+  else
+  {
+      speed_percentage = (pulse_length/sampling_rate - (pulse_min + 0.5*total_range))/(0.5*total_range)*100;
+      ScanaStudio.dec_item_new(ch_servo,start_high,next_rise - 1);
+      if (speed_display_perc)
+      {
+          ScanaStudio.vac_append_sample(3, next_rise, Math.abs(speed_percentage));
+      }
+      if (speed_percentage < 0)
+      {
+          speed_percentage = Math.abs(speed_percentage);
+          ScanaStudio.dec_item_add_content("Direction : Counter-Clockwise , Speed : " + speed_percentage.toFixed(2) + "%");
+          ScanaStudio.dec_item_add_content("Counter-Clockwise , Speed : " + speed_percentage.toFixed(2) + "%");
+          ScanaStudio.dec_item_add_content("Counter-Clockwise, " + speed_percentage.toFixed(2) + "%");
+          ScanaStudio.dec_item_add_content("-" + speed_percentage.toFixed(2) + "%");
+      }
+      else
+      {
+          ScanaStudio.dec_item_add_content("Direction : Clockwise , Speed : " + speed_percentage.toFixed(2) + "%");
+          ScanaStudio.dec_item_add_content("Clockwise , Speed : " + speed_percentage.toFixed(2) + "%");
+          ScanaStudio.dec_item_add_content("Clockwise, " + speed_percentage.toFixed(2) + "%");
+          ScanaStudio.dec_item_add_content("+" + speed_percentage.toFixed(2) + "%");
+      }
+      ScanaStudio.dec_item_end();
+  }
+  last_angle = angle;
+  last_start_high = start_high;
+}
 
 //Trigger sequence GUI
 function on_draw_gui_trigger()
