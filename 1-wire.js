@@ -3,13 +3,14 @@
 <DESCRIPTION>
 1-Wire protocol analyzer. Decodes Reset, presence and byte fields.
 </DESCRIPTION>
-<VERSION> 0.17 </VERSION>
+<VERSION> 0.18 </VERSION>
 <AUTHOR_NAME> Vladislav Kosinov, Alexander Goomenyuk, Nicolas BASTIT </AUTHOR_NAME>
 <AUTHOR_URL> v.kosinov@ikalogic.com, emerg.reanimator@ikalogic.com </AUTHOR_URL>
 <HELP_URL> https://github.com/ikalogic/ScanaStudio-scripts-v3/wiki/1-Wire-bus-analyzer-documentation </HELP_URL>
 <COPYRIGHT> Copyright IKALOGIC SAS 2019 </COPYRIGHT>
 <LICENSE> This code is distributed under the terms of the GNU General Public License GPLv3 </LICENSE>
 <RELEASE_NOTES>
+v0.18: Fixed decoding stopping (or bits lost) when a slot straddles the end of the data received so far.
 v0.17: Offers to configure the 1-Wire trigger once added (ScanaStudio v6).
 v0.16: Trigger on specific word: fixed bit order (LSB first) and ASCII character input.
 v0.15: Change display options.
@@ -265,6 +266,7 @@ var g_sampling_rate;
 var g_state;
 var g_byte_sample_points = [];
 var g_debug_scope;
+var g_next_tr = null;
 
 //Decoder GUI
 function on_draw_gui_decoder()
@@ -385,7 +387,8 @@ function on_decode_signals_init()
 	setup_1wire_parameters(g_speed);
 
 	ScanaStudio.trs_reset(g_ch);    // Reset the trs iterator.
-	trs = ScanaStudio.trs_get_next(g_ch);
+	ScanaStudio.trs_get_next(g_ch); // The initial level, not an edge.
+	g_next_tr = null;
 	last_rising_edge = -1;
 	last_falling_edge = -1;
 	previous_edge = -1;
@@ -423,11 +426,19 @@ function on_decode_signals_decode_bit_stream(next_tr)
 		// set_progress(100 * tr.sample / n_samples);   // Give feedback to ScanaStudio about decoding progress
 
 		next_tr = get_next_falling_edge(g_ch, next_tr);
+		if (next_tr === false)
+		{
+			return false;
+		}
 
 		if (g_debug_scope & DEBUG_SCOPES.BIT_STREAM) ScanaStudio.console_info_msg("on_decode_signals_decode_bit_stream() : get_next_falling_edge()", next_tr.sample_index);
 
 		var trLowSt = next_tr;
 		next_tr = get_next_rising_edge(g_ch, next_tr);
+		if (next_tr === false)
+		{
+			return rewind_to_slot_start(trLowSt);
+		}
 		var tLow = get_timediff_us(trLowSt, next_tr);
 		if (g_debug_scope & DEBUG_SCOPES.BIT_STREAM)  ScanaStudio.console_info_msg("on_decode_signals_decode_bit_stream() : get_timediff_us() = " + tLow);
 
@@ -438,34 +449,47 @@ function on_decode_signals_decode_bit_stream(next_tr)
 		{
 			if (g_debug_scope & DEBUG_SCOPES.BIT_STREAM) ScanaStudio.console_info_msg("on_decode_signals_decode_bit_stream() : reset detected", next_tr.sample_index);
 
-			g_owObjects.push(new OWObject(OWOBJECT_TYPE.RESET, true, trLowSt.sample_index, next_tr.sample_index, tLow, false, true));
-
+			var trResetEnd = next_tr;
 			var trPDH = get_next_falling_edge(g_ch, next_tr);
+			if (trPDH === false)
+			{
+				return rewind_to_slot_start(trLowSt);
+			}
 			var tPDH = get_timediff_us(next_tr, trPDH);
 
-			if (tPDH < g_owDelays.LOW1_MIN)
+			while (tPDH < g_owDelays.LOW1_MIN)
 			{
-				do
+				next_tr = get_next_rising_edge(g_ch, trPDH);
+				if (next_tr === false)
 				{
-					next_tr = ScanaStudio.trs_get_next(g_ch);
-					trPDH = get_next_falling_edge(g_ch, next_tr);
-					tPDH = get_timediff_us(next_tr, trPDH);
-
-				} while (tPDH < g_owDelays.LOW1_MIN);
+					return rewind_to_slot_start(trLowSt);
+				}
+				trPDH = get_next_falling_edge(g_ch, next_tr);
+				if (trPDH === false)
+				{
+					return rewind_to_slot_start(trLowSt);
+				}
+				tPDH = get_timediff_us(next_tr, trPDH);
 			}
 
 			if ((tPDH <= g_owDelays.PDH_MAX) && (tPDH >= g_owDelays.PDH_MIN))
 			{
 				var trPDL = get_next_rising_edge(g_ch, trPDH);
+				if (trPDL === false)
+				{
+					return rewind_to_slot_start(trLowSt);
+				}
 				var tPDL = get_timediff_us(trPDH, trPDL);
 
 				if (g_debug_scope & DEBUG_SCOPES.BIT_STREAM) ScanaStudio.console_info_msg("on_decode_signals_decode_bit_stream() : presence pulse detected", trPDL.sample_index);
+				g_owObjects.push(new OWObject(OWOBJECT_TYPE.RESET, true, trLowSt.sample_index, trResetEnd.sample_index, tLow, false, true));
 				g_owObjects.push(new OWObject(OWOBJECT_TYPE.PRESENCE, true, trPDH.sample_index, trPDL.sample_index, tPDL, false, true));
 				next_tr = trPDL;
 			}
 			else
 			{
 				ScanaStudio.console_warning_msg("on_decode_signals_decode_bit_stream() : presence pulse missing", trPDH.sample_index);
+				g_owObjects.push(new OWObject(OWOBJECT_TYPE.RESET, true, trLowSt.sample_index, trResetEnd.sample_index, tLow, false, true));
 				g_owObjects.push(new OWObject(OWOBJECT_TYPE.PRESENCE, false, next_tr.sample_index, next_tr.sample_index + get_num_samples_for_us(g_owDelays.PDH_MAX), false, false));
 				next_tr = trPDH;
 			}
@@ -480,10 +504,12 @@ function on_decode_signals_decode_bit_stream(next_tr)
 			var tHigh = get_timediff_us(trHighSt, trHighEnd);
 			var bitErr = false;
 
-			if(trHighEnd == false)
+			if (trHighEnd === false)
 			{
-				trHighEnd = trHighSt;
-				trHighEnd.sample_index = trHighEnd.sample_index + get_num_samples_for_us(Math.round((g_owDelays.SLOT_MAX+g_owDelays.SLOT_MIN)/2));
+				trHighEnd = {
+					sample_index: trHighSt.sample_index + get_num_samples_for_us(Math.round((g_owDelays.SLOT_MAX+g_owDelays.SLOT_MIN)/2)),
+					value: trHighSt.value
+				};
 			}
 
 			var slotStart = trLowSt.sample_index;
@@ -901,6 +927,27 @@ function decode_sequence_SEARCH_ROM()
 }
 
 
+/*	Fewer than 8 bits queued with nothing after them: the rest of the byte has
+	not been decoded yet.
+*/
+function ow_byte_is_pending()
+{
+	for (var i = 0; i < 8; i++)
+	{
+		if (i >= g_owObjects.length)
+		{
+			return true;
+		}
+		if (g_owObjects[i].type != OWOBJECT_TYPE.BIT)
+		{
+			return false;
+		}
+	}
+
+	return false;
+}
+
+
 function decode_sequence_DATA(owObject)
 {
 	/* Get and show all data */
@@ -917,6 +964,11 @@ function decode_sequence_DATA(owObject)
 
 	do
 	{
+		if (ow_byte_is_pending())
+		{
+			break;
+		}
+
 		owByte = get_ow_byte(g_ch); // FIXME: g_byte_sample_points is updated!
 
 		if (owByte.isLast != true)
@@ -963,6 +1015,13 @@ function decode_sequence_DATA(owObject)
 			owByte.value = "XXXX";
 			pktObj.dataObjArr.push(owByte);
 			pktObj.dataLen++;
+
+			if (!pktObj.start)
+			{
+				pktObj.start = owByte.start;
+			}
+
+			pktObj.end = owByte.end;
 
 			pktObj.dataColor = PKT_COLOR_INVALID;
 			pktOk = false;
@@ -1200,6 +1259,23 @@ function on_decode_signals_decode_sequence()
 }
 
 
+function decode_queued_objects()
+{
+	while ((g_owObjects.length >= g_num_of_objects_needed) && (ScanaStudio.abort_is_requested() == false))
+	{
+		var queued = g_owObjects.length;
+		var state = g_state;
+
+		on_decode_signals_decode_sequence();
+
+		if ((g_owObjects.length == queued) && (g_state == state))
+		{
+			break;
+		}
+	}
+}
+
+
 function on_decode_signals(resume)
 {
 	// g_debug_scope = DEBUG_SCOPES.DECODER | DEBUG_SCOPES.DECODER_FSM | DEBUG_SCOPES.BIT_STREAM;
@@ -1212,44 +1288,31 @@ function on_decode_signals(resume)
 		on_decode_signals_init();
 	}
 
-	var next_tr = null;
 	while ( (ScanaStudio.abort_is_requested() == false) )
 	{
-		if (!ScanaStudio.trs_is_not_last(g_ch))
+		if (null == g_next_tr)
 		{
+			if (!ScanaStudio.trs_is_not_last(g_ch))
+			{
+				break;
+			}
+			g_next_tr = ScanaStudio.trs_get_next(g_ch);
+		}
+
+		var next_tr = on_decode_signals_decode_bit_stream(g_next_tr);
+		if (next_tr === false)
+		{
+			g_next_tr = null;
 			break;
 		}
-
-		if (null == next_tr) {
-			next_tr = ScanaStudio.trs_get_next(g_ch);
-		}
-
-		next_tr = on_decode_signals_decode_bit_stream(next_tr);
+		g_next_tr = next_tr;
 
 		if (g_debug_scope & DEBUG_SCOPES.DECODER) ScanaStudio.console_info_msg("on_decode_signals : next_tr", next_tr.sample_index);
 
-		if (g_owObjects.length >= g_num_of_objects_needed) {
-			if (g_debug_scope & DEBUG_SCOPES.DECODER) ScanaStudio.console_info_msg("on_decode_signals() : g_owObjects.length >= " + g_owObjects.length);
-			while (g_owObjects.length >= g_num_of_objects_needed)
-			{
-				if (g_debug_scope & DEBUG_SCOPES.DECODER) ScanaStudio.console_info_msg("on_decode_signals() : g_owObjects.length := " + g_owObjects.length);
-				on_decode_signals_decode_sequence();
-				if ((ScanaStudio.abort_is_requested() == false)) {
-					break;
-				}
-			} // frame loop
-		}
-		else
-		{
-			if (g_debug_scope & DEBUG_SCOPES.DECODER) ScanaStudio.console_info_msg("on_decode_signals() : g_owObjects.length < " + g_owObjects.length);
-		}
-
-		if (ScanaStudio.trs_is_not_last(g_ch) == false)
-		{
-			if (g_debug_scope & DEBUG_SCOPES.DECODER) ScanaStudio.console_info_msg("on_decode_signals : last");
-			break;
-		}
+		decode_queued_objects();
 	} // bit stream loop
+
+	decode_queued_objects();
 
 	if (g_debug_scope & DEBUG_SCOPES.DECODER) ScanaStudio.console_info_msg("on_decode_signals : return");
 
@@ -1574,56 +1637,48 @@ function get_crc8_from_array (a)
 	return crc;
 }
 
-/* Get next transition with falling edge
+/* Get next transition with falling edge, or false when none has arrived yet
 */
 function get_next_falling_edge (ch, trStart)
 {
+	return get_next_edge(ch, trStart, 0);
+}
+
+/*	Get next transition with rising edge, or false when none has arrived yet
+*/
+function get_next_rising_edge (ch, trStart)
+{
+	return get_next_edge(ch, trStart, 1);
+}
+
+function get_next_edge (ch, trStart, value)
+{
 	var tr = trStart;
 
-	// ScanaStudio.console_info_msg("get_next_falling_edge() : begin", tr.sample_index);
-
-	while ((tr.value != 0) && (ScanaStudio.trs_is_not_last(ch) == true))
+	while (tr.value != value)
 	{
-		tr = ScanaStudio.trs_get_next(ch);	// Get the next transition
-
-		// ScanaStudio.console_info_msg("get_next_falling_edge() : loop sample index := " + tr.sample_index);
-	}
-
-	// ScanaStudio.console_info_msg("get_next_falling_edge() : end", tr.sample_index);
-
-	if (ScanaStudio.trs_is_not_last(ch) == false)
-	{
-		if (g_debug_scope & DEBUG_SCOPES.BIT_STREAM) ScanaStudio.console_info_msg("get_next_falling_edge() : last transition detected");
-		tr = false;
+		if (ScanaStudio.trs_is_not_last(ch) == false)
+		{
+			return false;
+		}
+		tr = ScanaStudio.trs_get_next(ch);
 	}
 
 	return tr;
 }
 
-/*	Get next transition with rising edge
+/*	A slot cut by the end of the data received so far is decoded again from its
+	first edge once more data arrives.
 */
-function get_next_rising_edge (ch, trStart)
+function rewind_to_slot_start (trSlotStart)
 {
-	var tr = trStart;
-
-	// ScanaStudio.console_info_msg("get_next_rising_edge() : begin", tr.sample_index);
-
-	while ((tr.value != 1) && (ScanaStudio.trs_is_not_last(ch) == true))
+	var before = ScanaStudio.trs_get_before(g_ch, trSlotStart.sample_index - 1);
+	if (before.sample_index >= trSlotStart.sample_index)
 	{
-		tr = ScanaStudio.trs_get_next(ch);	// Get the next transition
-
-		// ScanaStudio.console_info_msg("get_next_rising_edge() : loop sample index := " + tr.sample_index);
+		ScanaStudio.trs_reset(g_ch);
 	}
 
-	// ScanaStudio.console_info_msg("get_next_rising_edge() : end", tr.sample_index);
-
-	if (ScanaStudio.trs_is_not_last(ch) == false)
-	{
-		ScanaStudio.console_info_msg("get_next_rising_edge() : last transition detected");
-		tr = false;
-	}
-
-	return tr;
+	return false;
 }
 
 
