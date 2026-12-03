@@ -3,13 +3,14 @@
 <DESCRIPTION>
 Adressable RGB LED chipsets (WS281x, SK68xx, APA104, Wurth WL-ICLED, ...)
 </DESCRIPTION>
-<VERSION> 0.12 </VERSION>
+<VERSION> 0.13 </VERSION>
 <AUTHOR_NAME>  Vladislav Kosinov, Nicolas BASTIT </AUTHOR_NAME>
 <AUTHOR_URL> v.kosinov@ikalogic.com </AUTHOR_URL>
 <HELP_URL> https://github.com/ikalogic/ScanaStudio-scripts-v3/wiki </HELP_URL>
 <COPYRIGHT> Copyright 2019 Ikalogic SAS </COPYRIGHT>
 <LICENSE> This code is distributed under the terms of the GNU General Public License GPLv3 </LICENSE>
 <RELEASE_NOTES>
+v0.13: The last LED of a capture is decoded even when the capture ends before the reset does.
 v0.12: Offers to add the RGB LED decoder once the generator is added, preset with the generator's interface, channels and chipset (ScanaStudio v6).
 v0.11: Settings of a wizard page never shown (decoder added from the demo device) fall back to their defaults instead of failing.
 v0.10: Clocked end frame is now DATA-high (per WL-ICLED datasheet). Rewrote clocked framing (start frame = 32 consecutive zeros, short zero runs flushed into the word) which removes the start/LED and end/start packet overlaps and the data-high end-frame handling. Generator end frame holds data high.
@@ -539,11 +540,18 @@ function on_decode_signals (resume)
             bit_time_min -= chip.bit_var;
         }
 
+        // A low longer than the longest valid bit-low is a frame terminator
+        // (reset / latch), whether or not its duration is a clean reset.
+        var max_bit_low = Math.max(chip.t0l, chip.t1l) + chip.t_var;
+
         trs_last = trs;
         if(ScanaStudio.trs_is_not_last(ch))
             trs = ScanaStudio.trs_get_next(ch);
-        else if(ScanaStudio.get_available_samples() - trs.sample_index > chip.rst_time * sample_rate)
+        else if ((trs.value == 0) && (t0h || t1h)
+                 && (ScanaStudio.get_available_samples(ch) - trs.sample_index > max_bit_low * sample_rate))
         {
+            // The line stayed low past any bit-low: the pending bit is complete,
+            // even when the capture ends before the reset does.
             trs = ScanaStudio.trs_get_next(ch);
         }
         else
@@ -581,10 +589,6 @@ function on_decode_signals (resume)
         }
         else
         {
-            // A low longer than the longest valid bit-low is a frame terminator
-            // (reset / latch), whether or not its duration is a clean reset.
-            var max_bit_low = Math.max(chip.t0l, chip.t1l) + chip.t_var;
-
             if (t > max_bit_low)
             {
                 // Finalize the bit that was pending (its low merged into this gap).
@@ -729,7 +733,7 @@ function on_decode_signals (resume)
                 {
                     if (t1h)
                     {
-                        bit_object.end_sample = trs.sample_index;
+                        bit_object.end_sample = trs.sample_index + (chip.t1l * sample_rate);
                         bit_object.value = 1;
                         t1h = false;
                         bit_cnt++;
@@ -754,7 +758,7 @@ function on_decode_signals (resume)
                     }
                     else if (t0h)
                     {
-                        bit_object.end_sample = trs.sample_index;
+                        bit_object.end_sample = trs.sample_index + (chip.t0l * sample_rate);
                         bit_object.value = 0;
                         t0h = false;
                         bit_cnt++;
