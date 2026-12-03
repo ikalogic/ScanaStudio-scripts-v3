@@ -3,13 +3,14 @@
 <DESCRIPTION>
 1-Wire protocol analyzer. Decodes Reset, presence and byte fields.
 </DESCRIPTION>
-<VERSION> 0.18 </VERSION>
+<VERSION> 0.19 </VERSION>
 <AUTHOR_NAME> Vladislav Kosinov, Alexander Goomenyuk, Nicolas BASTIT </AUTHOR_NAME>
 <AUTHOR_URL> v.kosinov@ikalogic.com, emerg.reanimator@ikalogic.com </AUTHOR_URL>
 <HELP_URL> https://github.com/ikalogic/ScanaStudio-scripts-v3/wiki/1-Wire-bus-analyzer-documentation </HELP_URL>
 <COPYRIGHT> Copyright IKALOGIC SAS 2019 </COPYRIGHT>
 <LICENSE> This code is distributed under the terms of the GNU General Public License GPLv3 </LICENSE>
 <RELEASE_NOTES>
+v0.19: The last frames of a capture are no longer lost after a SEARCH ROM (it waited for 192 bits) or after a ROM code (the data after it waited for 64 bits). The last reset and presence are shown. An unknown ROM command is no longer decoded as the last known one.
 v0.18: Fixed decoding stopping (or bits lost) when a slot straddles the end of the data received so far.
 v0.17: Offers to configure the 1-Wire trigger once added (ScanaStudio v6).
 v0.16: Trigger on specific word: fixed bit order (LSB first) and ASCII character input.
@@ -267,6 +268,9 @@ var g_state;
 var g_byte_sample_points = [];
 var g_debug_scope;
 var g_next_tr = null;
+var g_search_bits = 0;
+var g_search_start = 0;
+var g_search_end = 0;
 
 //Decoder GUI
 function on_draw_gui_decoder()
@@ -712,7 +716,8 @@ function decode_sequence_ROM_COMMAND(owByte)
 	// }
 
 
-	var cmd = ROM_CMD.UNKNOWN;
+	// A copy: the table entry itself must never take a matched command.
+	var cmd = {code: ROM_CMD.UNKNOWN.code, str: ROM_CMD.UNKNOWN.str};
 	var cmd_found = false;
 	for (var k in ROM_CMD)
 	{
@@ -898,32 +903,39 @@ function decode_sequence_SHOW_ROM(romCode)
 }
 
 
+/*	The sequence runs until the next non-bit object (a reset). Bits are taken as
+	they arrive rather than waiting for a full search (192 bits), which held back
+	every frame after it at the end of a capture. Returns true once it is closed.
+*/
 function decode_sequence_SEARCH_ROM()
 {
-	var owByte;
-	var owByteCnt = 0;
-	var firstByte = get_ow_byte(g_ch);  // FIXME: g_byte_sample_points is updated!
-	var lastByte;
-
-	do
+	while ((g_owObjects.length > 0) && (g_owObjects[0].type == OWOBJECT_TYPE.BIT))
 	{
-		owByte = get_ow_byte(g_ch);     // FIXME: g_byte_sample_points is updated!
-		owByteCnt++;
+		var bit = g_owObjects.shift();
 
-		if (owByte.isLast != true)
+		if (g_search_bits == 0)
 		{
-			lastByte = owByte;
+			g_search_start = bit.start;
 		}
+		g_search_end = bit.end;
+		g_search_bits++;
+	}
 
-	} while (owByte.isLast != true);
+	if (g_owObjects.length == 0)
+	{
+		return false;
+	}
 
-	ScanaStudio.dec_item_new(g_ch, firstByte.start, lastByte.end);
-	ScanaStudio.dec_item_add_content("SEARCH ROM SEQUENCE");
-	ScanaStudio.dec_item_end();
+	if (g_search_bits > 0)
+	{
+		ScanaStudio.dec_item_new(g_ch, g_search_start, g_search_end);
+		ScanaStudio.dec_item_add_content("SEARCH ROM SEQUENCE");
+		ScanaStudio.dec_item_end();
 
-	g_pktObjects.push(new PktObject("SRCH SEQ", PKT_COLOR_OTHER_TITLE, ((owByteCnt * 8) + " bits"), 0, 0, PKT_COLOR_DATA, firstByte.start, lastByte.end));
+		g_pktObjects.push(new PktObject("SRCH SEQ", PKT_COLOR_OTHER_TITLE, (g_search_bits + " bits"), 0, 0, PKT_COLOR_DATA, g_search_start, g_search_end));
+	}
 
-	return;
+	return true;
 }
 
 
@@ -1163,7 +1175,8 @@ function on_decode_signals_decode_sequence()
 				break;
 
 				case ROM_CMD.SEARCH_ROM.code:
-				g_num_of_objects_needed = 192;
+				g_num_of_objects_needed = 1;
+				g_search_bits = 0;
 				g_state = STATE.SEARCH_ROM;
 				break;
 
@@ -1206,6 +1219,7 @@ function on_decode_signals_decode_sequence()
 
 			decode_sequence_SHOW_ROM(romCode);
 
+			g_num_of_objects_needed = 1;
 			g_state = STATE.DATA;
 		}
 		break;
@@ -1214,10 +1228,11 @@ function on_decode_signals_decode_sequence()
 		{
 			if (g_debug_scope & DEBUG_SCOPES.DECODER_FSM) ScanaStudio.console_info_msg("on_decode_signals_decode_sequence(): STATE.SEARCH_ROM");
 
-			decode_sequence_SEARCH_ROM();
-
-			g_num_of_objects_needed = 1;
-			g_state = STATE.RESET;
+			if (decode_sequence_SEARCH_ROM())
+			{
+				g_num_of_objects_needed = 1;
+				g_state = STATE.RESET;
+			}
 		}
 		break;
 
@@ -1238,7 +1253,7 @@ function on_decode_signals_decode_sequence()
 			{
 				if (g_debug_scope & DEBUG_SCOPES.DECODER) ScanaStudio.console_info_msg("on_decode_signals_decode_sequence(): STATE.DATA : data detected");
 				decode_sequence_DATA(owObject);
-				g_num_of_objects_needed = 8;
+				g_num_of_objects_needed = 1;
 				g_state = STATE.DATA;
 			}
 
