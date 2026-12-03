@@ -3,13 +3,14 @@
 <DESCRIPTION>
 SDIO Bus Decoder
 </DESCRIPTION>
-<VERSION> 2.01 </VERSION>
+<VERSION> 2.02 </VERSION>
 <AUTHOR_NAME> Corentin Maravat, Nicolas BASTIT </AUTHOR_NAME>
 <AUTHOR_URL> contact@ikalogic.com </AUTHOR_URL>
 <HELP_URL> https://github.com/ikalogic/ScanaStudio-scripts-v3/wiki </HELP_URL>
 <COPYRIGHT> Copyright Ikalogic SAS </COPYRIGHT>
 <LICENSE> This code is distributed under the terms of the GNU General Public License GPLv3 </LICENSE>
 <RELEASE_NOTES>
+V2.02:  Fixed the OCR packet of the R3 response going to no channel.
 V2.01:  Offers to configure the SDIO trigger once added (ScanaStudio v6).
 V2.00:  Decodes while the capture is running. Demo signals over the whole capture.
 V1.00:  Initial release.
@@ -7536,7 +7537,7 @@ function on_decode_signals(resume)
                             break;
                         }
                         item_display = crc_pre_calcul(sdio_simple.unsigned_words,nbits,crc_calcul);
-                        Voltage_window_32(item_display,ch_cmd,sdio_simple); // Create Dec Item, content, samples, packet_view
+                        Voltage_window_32(item_display,ch_cmd,sdio_simple,ch_cmd); // Create Dec Item, content, samples, packet_view
                         item_display = [];
                         // Reserved bits (111 1111)
                         nbits = 7;
