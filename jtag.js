@@ -3,7 +3,7 @@
 <DESCRIPTION>
 JTAG (named after the Joint Test Action Group which codified it) is an industry standard for verifying designs and testing printed circuit boards after manufacture.
 </DESCRIPTION>
-<VERSION> 0.43 </VERSION>
+<VERSION> 0.44 </VERSION>
 <AUTHOR_NAME>  Nicolas BASTIT </AUTHOR_NAME>
 <AUTHOR_URL> n.bastit@ikalogic.com </AUTHOR_URL>
 <COPYRIGHT> Copyright Nicolas BASTIT </COPYRIGHT>
@@ -11,6 +11,7 @@ JTAG (named after the Joint Test Action Group which codified it) is an industry 
 of the GNU General Public License GPLv3 </LICENSE>
 <HELP_URL> https://github.com/ikalogic/ScanaStudio-scripts-v3/wiki </HELP_URL>
 <RELEASE_NOTES>
+V0.44: Fixed TCK's initial level being decoded as a clock edge at sample 0.
 V0.43: Fixed demo signals failing before the first decoding.
 V0.42: Fixed the EXIT1-DR state item placing its sample point at sample 0.
 V0.41: Fixed live decoding inventing a TCK edge at the end of the received samples.
@@ -322,13 +323,9 @@ function on_decode_signals(resume)
         ScanaStudio.trs_reset(ch_tms);
         ScanaStudio.trs_reset(ch_tdi);
         ScanaStudio.trs_reset(ch_tdo);
-        trs_tck = ScanaStudio.trs_get_next(ch_tck);
-        next_trs_tck = ScanaStudio.trs_get_next(ch_tck);
-        last_trs_tck = ScanaStudio.trs_get_previous(ch_tck);
-        last_trs_tck.sample_index = 0;
-        last_trs_tck.value = 0;
-        next_trs_tck = ScanaStudio.trs_get_next(ch_tck);
-        next_tck_pending = false;
+        trs_tck = ScanaStudio.trs_get_next(ch_tck); //TCK's initial level, not an edge
+        last_trs_tck = trs_tck;
+        next_tck_pending = true;
 
         cur_data_in = 0;
         cur_data_in_start_sample = 0;
@@ -353,6 +350,15 @@ function on_decode_signals(resume)
             next_tck_pending = false;
         }
 
+        //Sample 0 holds the initial level (and, on some captures, a first
+        //transition with it): no clock edge there
+        if (trs_tck.sample_index <= 0)
+        {
+            last_trs_tck = trs_tck;
+            trs_tck = next_trs_tck;
+            next_tck_pending = true;
+            continue;
+        }
 
         switch(state_machine)
         {
