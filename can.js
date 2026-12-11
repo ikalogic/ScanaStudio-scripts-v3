@@ -3,13 +3,14 @@
 <DESCRIPTION>
 CAN bus protocol analyzer (supporting CAN FD)
 </DESCRIPTION>
-<VERSION> 1.2 </VERSION>
+<VERSION> 1.3 </VERSION>
 <AUTHOR_NAME>  Ibrahim KAMAL, Nicolas BASTIT </AUTHOR_NAME>
 <AUTHOR_URL> i.kamal@ikalogic.com, n.bastit@ikalogic.com </AUTHOR_URL>
 <HELP_URL> https://github.com/ikalogic/ScanaStudio-scripts-v3/wiki </HELP_URL>
 <COPYRIGHT> Copyright Ibrahim KAMAL </COPYRIGHT>
 <LICENSE>  This code is distributed under the terms of the GNU General Public License GPLv3 </LICENSE>
 <RELEASE_NOTES>
+v1.3: Packets name their channel as the device names it (CH B1 on an SP1000G, ScanaStudio v6).
 v1.2: Offers to configure the CAN trigger once added (ScanaStudio v6).
 v1.1: Classic CAN decodes whatever the FD bit rate; a FD data phase too fast for the sampling rate is reported.
 v1.0: Added support for CAN-FD ISO CRC (ISO 11898-1:2015)
@@ -650,7 +651,7 @@ function can_process_bit(b,sample_point,is_stuffed_bit)
         ScanaStudio.dec_item_add_content("S");
         ScanaStudio.dec_item_add_sample_point(sample_point,"U");
         ScanaStudio.dec_item_end();
-        ScanaStudio.packet_view_add_packet(true, ch, start_sample, -1, "CAN", "CH" + (ch + 1),
+        ScanaStudio.packet_view_add_packet(true, ch, start_sample, -1, "CAN", channel_id_of(ch),
                                            ScanaStudio.get_channel_color(ch), ScanaStudio.get_channel_color(ch));
         ScanaStudio.packet_view_add_packet(false, ch, start_sample, end_sample, "SOF", "", ScanaStudio.PacketColors.Wrap.Title, ScanaStudio.PacketColors.Wrap.Content);
 
@@ -2033,4 +2034,14 @@ function to_binary_str(value, size)
 function pad(num_str, size) {
     while (num_str.length < size) num_str = "0" + num_str;
     return num_str;
+}
+
+// The channel as the interface names it ("CH B1" on an SP1000G); v3 has no get_channel_id.
+function channel_id_of(ch)
+{
+    if (typeof ScanaStudio.get_channel_id === "function")
+    {
+        return ScanaStudio.get_channel_id(ch);
+    }
+    return "CH" + (Number(ch) + 1);
 }

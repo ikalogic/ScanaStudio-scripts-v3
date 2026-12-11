@@ -3,13 +3,14 @@
 <DESCRIPTION>
 Modbus enables communication among many devices connected to the same network, for example, a system that measures temperature and humidity and communicates the results to a computer. Modbus is often used to connect a supervisory computer with a remote terminal unit (RTU) in supervisory control and data acquisition (SCADA) systems. Many of the data types are named from industry usage of Ladder logic and its use in driving relays: a single-bit physical output is called a coil, and a single-bit physical input is called a discrete input or a contact.
 </DESCRIPTION>
-<VERSION> 0.34 </VERSION>
+<VERSION> 0.35 </VERSION>
 <AUTHOR_NAME>  Nicolas BASTIT </AUTHOR_NAME>
 <AUTHOR_URL> n.bastit@ikalogic.com </AUTHOR_URL>
 <COPYRIGHT> Copyright Nicolas BASTIT </COPYRIGHT>
 <LICENSE>  This code is distributed under the terms
 of the GNU General Public License GPLv3 </LICENSE>
 <RELEASE_NOTES>
+V0.35: The instance and its packets name the channel as the device names it (CH B1 on an SP1000G, ScanaStudio v6).
 V0.34: Decodes while the capture is running.
 V0.33: Improved decoding speed.
 V0.32: Fix compatibility issue with UART decoder.
@@ -124,7 +125,7 @@ function on_eval_gui_decoder()
         return "Selected bauderate can't be null.";
     }
 
-    ScanaStudio.set_script_instance_name("MODBUS on CH"+(ScanaStudio.gui_get_value("ch")+1).toString());
+    ScanaStudio.set_script_instance_name("MODBUS on " + channel_id_of(ScanaStudio.gui_get_value("ch")));
     return "";
 }
 
@@ -296,7 +297,7 @@ function on_decode_signals_RTU_mode(uart_items)
                                                                 trame[i].start_sample_index,
                                                                 trame[trame.length-1].end_sample_index,
                                                                 "Modbus RTU",
-                                                                "CH" + (channel + 1),
+                                                                channel_id_of(channel),
                                                                 ScanaStudio.get_channel_color(channel),
                                                                 ScanaStudio.get_channel_color(channel));
                             ScanaStudio.packet_view_add_packet( false,
@@ -1232,7 +1233,7 @@ function on_decode_signals_ASCII_mode(uart_items)
                                                                 trame[i].start_sample_index,
                                                                 trame[trame.length-1].end_sample_index,
                                                                 "Modbus ASCII",
-                                                                "CH" + (channel + 1),
+                                                                channel_id_of(channel),
                                                                 "#0000FF",
                                                                 ScanaStudio.get_channel_color(channel));//"#8080FF");
                             ScanaStudio.packet_view_add_packet( false,
@@ -2638,4 +2639,14 @@ function str_to_hex(str)
         tmp_val = str - 0x61 + 10;
     }
     return tmp_val;
+}
+
+// The channel as the interface names it ("CH B1" on an SP1000G); v3 has no get_channel_id.
+function channel_id_of(ch)
+{
+    if (typeof ScanaStudio.get_channel_id === "function")
+    {
+        return ScanaStudio.get_channel_id(ch);
+    }
+    return "CH" + (Number(ch) + 1);
 }

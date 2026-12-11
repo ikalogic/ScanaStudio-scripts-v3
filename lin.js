@@ -3,13 +3,14 @@
 <DESCRIPTION>
 LIN (Local Interconnect Network) protocol analyzer
 </DESCRIPTION>
-<VERSION> 0.8 </VERSION>
+<VERSION> 0.9 </VERSION>
 <AUTHOR_NAME>  Ibrahim KAMAL, Vladislav Kosinov, Nicolas BASTIT </AUTHOR_NAME>
 <AUTHOR_URL> i.kamal@ikalogic.com </AUTHOR_URL>
 <HELP_URL> https://github.com/ikalogic/ScanaStudio-scripts-v3/wiki </HELP_URL>
 <COPYRIGHT> Copyright Ibrahim KAMAL, Vladislav Kosinov </COPYRIGHT>
 <LICENSE>  This code is distributed under the terms of the GNU General Public License GPLv3 </LICENSE>
 <RELEASE_NOTES>
+v0.9: The instance and its packets name the channel as the device names it (CH B1 on an SP1000G, ScanaStudio v6), the instance as "LIN on CH1" rather than "LIN on Ch: 1".
 v0.8: Decodes while the capture is running.
 v0.7: Fixed bug (error in SYNC field interpretation)
 v0.6: Added more information about invlid sync fields
@@ -73,7 +74,7 @@ function on_draw_gui_decoder()
 function on_eval_gui_decoder()
 {
   ch_lin = ScanaStudio.gui_get_value("ch_lin");
-  ScanaStudio.set_script_instance_name("LIN on Ch: " + (ch_lin+1).toString());
+  ScanaStudio.set_script_instance_name("LIN on " + channel_id_of(ch_lin));
   return "" //All good.
 }
 
@@ -137,7 +138,7 @@ function on_decode_signals (resume)
 					break_width = trs.sample_index - cursor;
 					cursor = trs.sample_index;
 
-					ScanaStudio.packet_view_add_packet(true, ch_lin, break_start, -1, "LIN", "CH" + (ch_lin + 1),
+					ScanaStudio.packet_view_add_packet(true, ch_lin, break_start, -1, "LIN", channel_id_of(ch_lin),
 					                                   ScanaStudio.get_channel_color(ch_lin), ScanaStudio.get_channel_color(ch_lin));
 
 					if (break_width > min_break_width)
@@ -781,4 +782,14 @@ function pad (num_str, size)
 {
     while (num_str.length < size) num_str = "0" + num_str;
     return num_str;
+}
+
+// The channel as the interface names it ("CH B1" on an SP1000G); v3 has no get_channel_id.
+function channel_id_of(ch)
+{
+    if (typeof ScanaStudio.get_channel_id === "function")
+    {
+        return ScanaStudio.get_channel_id(ch);
+    }
+    return "CH" + (Number(ch) + 1);
 }

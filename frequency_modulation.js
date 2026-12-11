@@ -3,13 +3,14 @@
 <DESCRIPTION>
  Frequency modulation logic signal generator
  </DESCRIPTION>
-<VERSION> 0.5 </VERSION>
+<VERSION> 0.6 </VERSION>
 <AUTHOR_NAME> Camille Perrin </AUTHOR_NAME>
 <AUTHOR_URL> Your mail </AUTHOR_URL>
 <HELP_URL> https://github.com/ikalogic/ScanaStudio-scripts-v3/wiki/Frequency-modulation-script-documentation </HELP_URL>
 <COPYRIGHT> Copyright IKALOGIC SAS </COPYRIGHT>
 <LICENSE> This code is distributed under the terms of the GNU General Public License GPLv3 </LICENSE>
 <RELEASE_NOTES>
+V0.6: Names the instance after its channel as the device names it (CH B1 on an SP1000G, ScanaStudio v6).
 V0.5:  Fixed pattern generation on case-sensitive file systems.
 V0.4:  Improved vac.
 V0.3:  Now can be used by SP1000G series (Pattern generator).
@@ -474,7 +475,7 @@ function on_draw_gui_decoder()
 //Evaluate decoder GUI
 function on_eval_gui_decoder()
 {
-  ScanaStudio.set_script_instance_name("FM on CH "+ (ScanaStudio.gui_get_value("fm_ch")+1).toString());
+  ScanaStudio.set_script_instance_name("FM on " + channel_id_of(ScanaStudio.gui_get_value("fm_ch")));
   return "" //All good.
 }
 
@@ -553,4 +554,14 @@ function on_decode_signals(resume)
         state_machine = 0;
     }
   }
+}
+
+// The channel as the interface names it ("CH B1" on an SP1000G); v3 has no get_channel_id.
+function channel_id_of(ch)
+{
+    if (typeof ScanaStudio.get_channel_id === "function")
+    {
+        return ScanaStudio.get_channel_id(ch);
+    }
+    return "CH" + (Number(ch) + 1);
 }

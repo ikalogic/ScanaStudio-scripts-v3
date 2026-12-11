@@ -3,13 +3,14 @@
 <DESCRIPTION>
 Consumer Electronics Control (CEC) is an HDMI feature designed to allow the user to command and control up to 15 CEC-enabled devices, that are connected through HDMI.
 </DESCRIPTION>
-<VERSION> 0.1 </VERSION>
+<VERSION> 0.2 </VERSION>
 <AUTHOR_NAME> Nicolas BASTIT </AUTHOR_NAME>
 <AUTHOR_URL> n.bastit@ikalogic.com </AUTHOR_URL>
 <HELP_URL> https://github.com/ikalogic/ScanaStudio-scripts-v3/wiki </HELP_URL>
 <COPYRIGHT> Copyright Nicolas BASTIT </COPYRIGHT>
 <LICENSE> This code is distributed under the terms of the GNU General Public License GPLv3 </LICENSE>
 <RELEASE_NOTES>
+V0.2: Packets name their channel as the device names it (CH B1 on an SP1000G, ScanaStudio v6).
 V0.1:  Initial release.
 </RELEASE_NOTES>
 */
@@ -310,7 +311,7 @@ function on_decode_signals(resume)
                             last_falling_edge,
                             trs.sample_index,
                             "HDMI-CEC",
-                            "CH " + (ch+1),
+                            channel_id_of(ch),
                             ScanaStudio.get_channel_color(ch),
                             ScanaStudio.get_channel_color(ch)
                         );
@@ -719,3 +720,13 @@ ScanaStudio.BuilderObject =
     }
 
 };
+
+// The channel as the interface names it ("CH B1" on an SP1000G); v3 has no get_channel_id.
+function channel_id_of(ch)
+{
+    if (typeof ScanaStudio.get_channel_id === "function")
+    {
+        return ScanaStudio.get_channel_id(ch);
+    }
+    return "CH" + (Number(ch) + 1);
+}

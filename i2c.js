@@ -3,13 +3,14 @@
 <DESCRIPTION>
 I2C support for ScanaStudio.
 </DESCRIPTION>
-<VERSION> 0.20 </VERSION>
+<VERSION> 0.21 </VERSION>
 <AUTHOR_NAME>  Ibrahim KAMAL, Nicolas BASTIT </AUTHOR_NAME>
 <AUTHOR_URL> i.kamal@ikalogic.com </AUTHOR_URL>
 <HELP_URL> https://github.com/ikalogic/ScanaStudio-scripts-v3/wiki </HELP_URL>
 <COPYRIGHT> Copyright Ibrahim KAMAL </COPYRIGHT>
 <LICENSE>  This code is distributed under the terms of the GNU General Public License GPLv3 </LICENSE>
 <RELEASE_NOTES>
+v0.21: Packets name their channel as the device names it (CH B1 on an SP1000G, ScanaStudio v6).
 v0.20: Offers to configure the I2C trigger once added (ScanaStudio v6).
 v0.19: Decodes in steps, while the capture runs and under pre_decode. Debug log off.
 v0.18: Improved live performance.
@@ -147,7 +148,7 @@ function processSDA(tr) {
         else {
             if (dbg) ScanaStudio.console_info_msg("START @", tr.sample_index);
             update_packet_view();
-            i2c_packet_arr.push(new I2cPacketObject(true, tr.sample_index, tr.sample_index, "I2C", "CH" + (ch_sda + 1),
+            i2c_packet_arr.push(new I2cPacketObject(true, tr.sample_index, tr.sample_index, "I2C", channel_id_of(ch_sda),
                 ScanaStudio.get_channel_color(ch_sda), ScanaStudio.get_channel_color(ch_sda)));
             build_condition_item(ch_sda, tr.sample_index, i2c_condition_width, "START", "ST", "S");
         }
@@ -1143,3 +1144,13 @@ ScanaStudio.BuilderObject =
         this.samples_per_quarter_clock = ScanaStudio.builder_get_sample_rate() / (frequency * 4);
     }
 };
+
+// The channel as the interface names it ("CH B1" on an SP1000G); v3 has no get_channel_id.
+function channel_id_of(ch)
+{
+    if (typeof ScanaStudio.get_channel_id === "function")
+    {
+        return ScanaStudio.get_channel_id(ch);
+    }
+    return "CH" + (Number(ch) + 1);
+}

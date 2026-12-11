@@ -3,13 +3,14 @@
 <DESCRIPTION>
 MIDI 1.0 protocol
 </DESCRIPTION>
-<VERSION> 0.6 </VERSION>
+<VERSION> 0.7 </VERSION>
 <AUTHOR_NAME>  Ibrahim KAMAL, Nicolas BASTIT </AUTHOR_NAME>
 <AUTHOR_URL> i.kamal@ikalogic.com </AUTHOR_URL>
 <HELP_URL> https://github.com/ikalogic/ScanaStudio-scripts-v3/wiki </HELP_URL>
 <COPYRIGHT> Copyright IKALOGIC </COPYRIGHT>
 <LICENSE>  This code is distributed under the terms of the GNU General Public License GPLv3 </LICENSE>
 <RELEASE_NOTES>
+V0.7: The instance and its packets name the channel as the device names it (CH B1 on an SP1000G, ScanaStudio v6). Fixed the instance name, which read the channel below the decoded one.
 V0.6: Declares every UART setting it relies on.
 V0.5: Added packet view
 V0.2: Added dec_item_end() for each dec_item_new()
@@ -56,7 +57,7 @@ function on_draw_gui_decoder()
 function on_eval_gui_decoder()
 {
     reload_gui_values();
-    ScanaStudio.set_script_instance_name("MIDI on CH " + ch.toString());
+    ScanaStudio.set_script_instance_name("MIDI on " + channel_id_of(ch));
     return "" //All good.
 }
 
@@ -330,7 +331,7 @@ function build_midi_header_dec_item (cmd, status, start_sample, end_sample)
     ScanaStudio.dec_item_add_content(cmd.short_name);
     ScanaStudio.dec_item_end();
 
-    ScanaStudio.packet_view_add_packet(true, ch, start_sample, -1, "MIDI", "CH" + (ch + 1), ScanaStudio.get_channel_color(ch), ScanaStudio.get_channel_color(ch));
+    ScanaStudio.packet_view_add_packet(true, ch, start_sample, -1, "MIDI", channel_id_of(ch), ScanaStudio.get_channel_color(ch), ScanaStudio.get_channel_color(ch));
     ScanaStudio.packet_view_add_packet(false, ch, start_sample, end_sample, "Message", cmd.long_name + ch_text,
                                        ScanaStudio.PacketColors.Head.Title, ScanaStudio.PacketColors.Head.Content);
 }
@@ -528,3 +529,13 @@ var tab_note = ["C-5 ", "C#-5 ", "D-5 ", "D#-5 ", "E-5 ", "F-5 ", "F#-5 ", "G-5 
 				"C3 ", "C#3 ", "D3 ", "D#3 ", "E3 ", "F3 ", "F#3 ", "G3 ", "G#3 ", "A3 ", "A#3 ", "B3 ",
 				"C4 ", "C#4 ", "D4 ", "D#4 ", "E4 ", "F4 ", "F#4 ", "G4 ", "G#4 ", "A4 ", "A#4 ", "B4 ",
 				"C5 ", "C#5 ", "D5 ", "D#5 ", "E5 ", "F5 ", "F#5 ", "G5 "];
+
+// The channel as the interface names it ("CH B1" on an SP1000G); v3 has no get_channel_id.
+function channel_id_of(ch)
+{
+    if (typeof ScanaStudio.get_channel_id === "function")
+    {
+        return ScanaStudio.get_channel_id(ch);
+    }
+    return "CH" + (Number(ch) + 1);
+}

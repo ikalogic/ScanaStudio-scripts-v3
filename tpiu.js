@@ -3,13 +3,14 @@
 <DESCRIPTION>
 This script decodes ARM trace TPIU bus. TRACE CTRL is currently not supported.
 </DESCRIPTION>
-<VERSION> 0.3 </VERSION>
+<VERSION> 0.4 </VERSION>
 <AUTHOR_NAME>  Ibrahim KAMAL, Nicolas BASTIT </AUTHOR_NAME>
 <AUTHOR_URL> i.kamal@ikalogic.com </AUTHOR_URL>
 <HELP_URL> https://github.com/ikalogic/ScanaStudio-scripts-v3/wiki </HELP_URL>
 <COPYRIGHT> Copyright Ibrahim KAMAL </COPYRIGHT>
 <LICENSE>  This code is distributed under the terms of the GNU General Public License GPLv3 </LICENSE>
 <RELEASE_NOTES>
+v0.4: Packets name their channel as the device names it (CH B1 on an SP1000G, ScanaStudio v6).
 v0.3:  Added demo signals. Fixed live decoding reading inverted data bits, and the first frame of a capture.
 v0.2:  Faster decoding, fixed bug that caused freeze at the end of decoding, fixed bug that caused wrong TPIU packet decoding, added more advanced options to decoder GUI
 V0.1:  Initial release.
@@ -224,7 +225,7 @@ function parse_tpiu_frame(frame)
   var next_id = prev_id;
   var next_id_counter = 2;
   ScanaStudio.packet_view_add_packet(true,tpiu_clk_channel,frame[0].start_sample,frame[15].end_sample,
-                                    "TPIU TRACE","CH" + (tpiu_clk_channel+1).toString(),
+                                    "TPIU TRACE",channel_id_of(tpiu_clk_channel),
                                     ScanaStudio.get_channel_color(tpiu_clk_channel),ScanaStudio.get_channel_color(tpiu_clk_channel));
   for (i = 0; i < 15; i++)
   {
@@ -440,4 +441,14 @@ function demo_tpiu_frame(id, payload)
   }
   frame.push(aux);
   return frame;
+}
+
+// The channel as the interface names it ("CH B1" on an SP1000G); v3 has no get_channel_id.
+function channel_id_of(ch)
+{
+    if (typeof ScanaStudio.get_channel_id === "function")
+    {
+        return ScanaStudio.get_channel_id(ch);
+    }
+    return "CH" + (Number(ch) + 1);
 }

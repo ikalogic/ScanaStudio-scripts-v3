@@ -3,13 +3,14 @@
 <DESCRIPTION>
 SDIO Bus Decoder
 </DESCRIPTION>
-<VERSION> 2.02 </VERSION>
+<VERSION> 2.03 </VERSION>
 <AUTHOR_NAME> Corentin Maravat, Nicolas BASTIT </AUTHOR_NAME>
 <AUTHOR_URL> contact@ikalogic.com </AUTHOR_URL>
 <HELP_URL> https://github.com/ikalogic/ScanaStudio-scripts-v3/wiki </HELP_URL>
 <COPYRIGHT> Copyright Ikalogic SAS </COPYRIGHT>
 <LICENSE> This code is distributed under the terms of the GNU General Public License GPLv3 </LICENSE>
 <RELEASE_NOTES>
+V2.03: Names the instance after its channels as the device names them (CH B1 on an SP1000G, ScanaStudio v6).
 V2.02:  Fixed the OCR packet of the R3 response going to no channel.
 V2.01:  Offers to configure the SDIO trigger once added (ScanaStudio v6).
 V2.00:  Decodes while the capture is running. Demo signals over the whole capture.
@@ -240,10 +241,10 @@ function on_eval_gui_decoder()
         {
             ch_list[sdio_ch_list[i]] = sdio_ch_list[i];
         }
-        instance_name += (sdio_ch_list[i]+1).toString();
+        instance_name += channel_id_of(sdio_ch_list[i]);
         if (i < (sdio_ch_list.length-1))
         {
-            instance_name += ",";
+            instance_name += ", ";
         }
     }
 
@@ -13888,3 +13889,13 @@ function crc16_1bit(bit_array, mode)
         }
 
     };
+
+// The channel as the interface names it ("CH B1" on an SP1000G); v3 has no get_channel_id.
+function channel_id_of(ch)
+{
+    if (typeof ScanaStudio.get_channel_id === "function")
+    {
+        return ScanaStudio.get_channel_id(ch);
+    }
+    return "CH" + (Number(ch) + 1);
+}

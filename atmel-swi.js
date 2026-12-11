@@ -3,13 +3,14 @@
 <DESCRIPTION>
 The Atmel Single Wire Interface (SWI) is a special purpose interface primarily used to communicate with Atmel Crypto-Authentication products. The protocol is designed to be compatible with standard microcontroller UART peripherals.
 </DESCRIPTION>
-<VERSION> 0.12 </VERSION>
+<VERSION> 0.13 </VERSION>
 <AUTHOR_NAME> Nicolas BASTIT </AUTHOR_NAME>
 <AUTHOR_URL> n.bastit@ikalogic.com </AUTHOR_URL>
 <HELP_URL> https://github.com/ikalogic/ScanaStudio-scripts-v3/wiki </HELP_URL>
 <COPYRIGHT> Copyright Nicolas BASTIT </COPYRIGHT>
 <LICENSE> This code is distributed under the terms of the GNU General Public License GPLv3 </LICENSE>
 <RELEASE_NOTES>
+V0.13: Names the instance after its channel as the device names it (CH B1 on an SP1000G, ScanaStudio v6).
 V0.12:  Declares every UART setting it relies on.
 V0.11:  Improved decoding speed.
 V0.10:  Updated description.
@@ -77,7 +78,7 @@ function reload_dec_gui_values()
 //Evaluate decoder GUI
 function on_eval_gui_decoder()
 {
-    ScanaStudio.set_script_instance_name("Atmel SWI on CH"+(ScanaStudio.gui_get_value("ch")+1).toString());
+    ScanaStudio.set_script_instance_name("Atmel SWI on " + channel_id_of(ScanaStudio.gui_get_value("ch")));
     if(Number(ScanaStudio.gui_get_value("baud")*8) >= (ScanaStudio.get_capture_sample_rate()) )
     {
         return "Selected bauderate is too high compared to the sampling rate you chose. Bauderate should be at least 8 times lower than the sampling rate.";
@@ -483,3 +484,13 @@ ScanaStudio.BuilderObject = {
     }
 
 };
+
+// The channel as the interface names it ("CH B1" on an SP1000G); v3 has no get_channel_id.
+function channel_id_of(ch)
+{
+    if (typeof ScanaStudio.get_channel_id === "function")
+    {
+        return ScanaStudio.get_channel_id(ch);
+    }
+    return "CH" + (Number(ch) + 1);
+}

@@ -5,13 +5,14 @@ DMX512 (Digital Multiplex) is a standard for digital communication networks that
 Signals are based on UART.
 DMX512-A include RDM improvement that allow bidirectional communication between slaves devices and the master.
 </DESCRIPTION>
-<VERSION> 0.78 </VERSION>
+<VERSION> 0.79 </VERSION>
 <AUTHOR_NAME>  Nicolas BASTIT </AUTHOR_NAME>
 <AUTHOR_URL> n.bastit@ikalogic.com </AUTHOR_URL>
 <COPYRIGHT> Copyright Nicolas BASTIT </COPYRIGHT>
 <LICENSE>  This code is distributed under the terms
 of the GNU General Public License GPLv3 </LICENSE>
 <RELEASE_NOTES>
+V0.79: Packets name their channel as the device names it (CH B1 on an SP1000G, ScanaStudio v6).
 V0.78: Fixed the start code being lost when decoding resumes right after a BREAK.
 V0.77: A frame stays open until the next BREAK while the capture is running.
 V0.76: Fixed an endless loop when a BREAK cut an RDM or Discovery frame short.
@@ -334,7 +335,7 @@ function on_decode_signals (resume)
                                                                 trame[0].start_sample_index,
                                                                 trame[trame.length-1].end_sample_index,
                                                                 "DMX-512",
-                                                                "CH" + (channel + 1),
+                                                                channel_id_of(channel),
                                                                 ScanaStudio.get_channel_color(channel),
                                                                 ScanaStudio.get_channel_color(channel));
 
@@ -367,7 +368,7 @@ function on_decode_signals (resume)
                                                                 trame[0].start_sample_index,
                                                                 trame[trame.length-1].end_sample_index,
                                                                 "RDM",
-                                                                "CH" + (channel + 1),
+                                                                channel_id_of(channel),
                                                                 ScanaStudio.get_channel_color(channel),
                                                                 ScanaStudio.get_channel_color(channel));
 
@@ -402,7 +403,7 @@ function on_decode_signals (resume)
                                                                 trame[0].start_sample_index,
                                                                 trame[trame.length-1].end_sample_index,
                                                                 "Discovery answer",
-                                                                "CH" + (channel + 1),
+                                                                channel_id_of(channel),
                                                                 ScanaStudio.get_channel_color(channel),
                                                                 ScanaStudio.get_channel_color(channel));
                         }
@@ -1500,4 +1501,14 @@ ScanaStudio.BuilderObject = {
 function pad(num_str, size) {
     while (num_str.length < size) num_str = "0" + num_str;
     return num_str;
+}
+
+// The channel as the interface names it ("CH B1" on an SP1000G); v3 has no get_channel_id.
+function channel_id_of(ch)
+{
+    if (typeof ScanaStudio.get_channel_id === "function")
+    {
+        return ScanaStudio.get_channel_id(ch);
+    }
+    return "CH" + (Number(ch) + 1);
 }

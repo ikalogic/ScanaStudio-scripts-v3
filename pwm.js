@@ -3,13 +3,14 @@
 <DESCRIPTION>
 PWM (Pulse Width Modulation) module. Can be used to decode and generate PWM signals.
 </DESCRIPTION>
-<VERSION> 0.7 </VERSION>
+<VERSION> 0.8 </VERSION>
 <AUTHOR_NAME> Ibrahim Kamal, Camille Perrin, Nicolas BASTIT</AUTHOR_NAME>
 <AUTHOR_URL> contact@ikalogic.com </AUTHOR_URL>
 <HELP_URL> https://github.com/ikalogic/ScanaStudio-scripts-v3/wiki </HELP_URL>
 <COPYRIGHT> Copyright Ikalogic </COPYRIGHT>
 <LICENSE> This code is distributed under the terms of the GNU General Public License GPLv3 </LICENSE>
 <RELEASE_NOTES>
+v0.8: Names the instance after its channel as the device names it (CH B1 on an SP1000G, ScanaStudio v6).
 v0.7: Fixed demo generation.
 v0.6: Fixed infinite generation for SP1000G series.
 v0.5: Now can be used by SP1000G series (Pattern generator).
@@ -31,7 +32,7 @@ function on_draw_gui_decoder() {
 
 //Evaluate decoder GUI
 function on_eval_gui_decoder() {
-    ScanaStudio.set_script_instance_name("PWM on CH " + (ScanaStudio.gui_get_value("pwm_ch") + 1).toString());
+    ScanaStudio.set_script_instance_name("PWM on " + channel_id_of(ScanaStudio.gui_get_value("pwm_ch")));
     return "" //All good.
 }
 
@@ -207,7 +208,7 @@ function on_draw_gui_signal_builder() {
 
 //Evaluate signal builder GUI
 function on_eval_gui_signal_builder() {
-    ScanaStudio.set_script_instance_name("PWM Builder on CH " + (ScanaStudio.gui_get_value("channel") + 1).toString());
+    ScanaStudio.set_script_instance_name("PWM Builder on " + channel_id_of(ScanaStudio.gui_get_value("channel")));
     return "" //All good.
 }
 
@@ -421,7 +422,7 @@ function on_draw_gui_pattern_generator() {
 }
 
 function on_eval_gui_pattern_generator() {
-    ScanaStudio.set_script_instance_name("PWM Builder on CH " + (ScanaStudio.gui_get_value("channel") + 1).toString());
+    ScanaStudio.set_script_instance_name("PWM Builder on " + channel_id_of(ScanaStudio.gui_get_value("channel")));
     return "" //All good.
 }
 
@@ -598,4 +599,14 @@ function get_builder_object()
 {
     var builder = ScanaStudio.BuilderObject;
     return builder;
+}
+
+// The channel as the interface names it ("CH B1" on an SP1000G); v3 has no get_channel_id.
+function channel_id_of(ch)
+{
+    if (typeof ScanaStudio.get_channel_id === "function")
+    {
+        return ScanaStudio.get_channel_id(ch);
+    }
+    return "CH" + (Number(ch) + 1);
 }

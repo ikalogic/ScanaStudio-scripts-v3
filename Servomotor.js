@@ -3,13 +3,14 @@
 <DESCRIPTION>
 Decode servomotor command signal.
 </DESCRIPTION>
-<VERSION> 2.3 </VERSION>
+<VERSION> 2.4 </VERSION>
 <AUTHOR_NAME> Corentin Maravat, Nicolas BASTIT </AUTHOR_NAME>
 <AUTHOR_URL> contact@ikalogic.com </AUTHOR_URL>
 <HELP_URL> https://github.com/ikalogic/ScanaStudio-scripts-v3/wiki </HELP_URL>
 <COPYRIGHT> Copyright Ikalogic SAS </COPYRIGHT>
 <LICENSE> This code is distributed under the terms of the GNU General Public License GPLv3 </LICENSE>
 <RELEASE_NOTES>
+V2.4: Names the instance after its channel as the device names it (CH B1 on an SP1000G, ScanaStudio v6).
 V2.3: The last pulses of a capture are decoded (the last 20 ms used to be ignored, and the last period had no rising edge to close it).
 V2.2: Offers to configure the servomotor trigger once added (ScanaStudio v6).
 V2.1: Fixed a syntax error that prevented the script from loading.
@@ -593,7 +594,7 @@ function on_draw_gui_signal_builder()
 //Evaluate signal builder GUI
 function on_eval_gui_signal_builder()
 {
-  ScanaStudio.set_script_instance_name("Servo Builder on CH "+ (ScanaStudio.gui_get_value("channel")+1).toString());
+  ScanaStudio.set_script_instance_name("Servo Builder on " + channel_id_of(ScanaStudio.gui_get_value("channel")));
   if ((ScanaStudio.gui_get_value("min_pulse") < 200e-6) || (ScanaStudio.gui_get_value("min_pulse") > 5e-3))
   {
       return "Invalid Pulse width.";
@@ -886,3 +887,13 @@ ScanaStudio.BuilderObject =
     //                                                                    END  PWM Builder                                                                                  //
     //----------------------------------------------------------------------------------------------------------------------------------------------------------------------//
 };//end BuilderObject
+
+// The channel as the interface names it ("CH B1" on an SP1000G); v3 has no get_channel_id.
+function channel_id_of(ch)
+{
+    if (typeof ScanaStudio.get_channel_id === "function")
+    {
+        return ScanaStudio.get_channel_id(ch);
+    }
+    return "CH" + (Number(ch) + 1);
+}

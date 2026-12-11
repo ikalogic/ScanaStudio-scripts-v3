@@ -3,13 +3,14 @@
 <DESCRIPTION>
 Highly configurable SPI bus decoder
 </DESCRIPTION>
-<VERSION> 1.87 </VERSION>
+<VERSION> 1.88 </VERSION>
 <AUTHOR_NAME>  Vladislav Kosinov, Ibrahim Kamal, Nicolas BASTIT </AUTHOR_NAME>
 <AUTHOR_URL> mailto:v.kosinov@ikalogic.com </AUTHOR_URL>
 <HELP_URL> https://github.com/ikalogic/ScanaStudio-scripts-v3/wiki/SPI-script-documentation </HELP_URL>
 <COPYRIGHT> Copyright IKALOGIC SAS 2019 </COPYRIGHT>
 <LICENSE>  This code is distributed under the terms of the GNU General Public License GPLv3 </LICENSE>
 <RELEASE_NOTES>
+v1.88: Names the instance after its channels as the device names them (CH B1 on an SP1000G, ScanaStudio v6).
 v1.87: Offers to configure the SPI trigger once added (ScanaStudio v6).
 v1.86: Fix bug related to trigger with various CPOL/CPHA options.
 v1.85: Fix bug related to decode without CS (Slave Select) line.
@@ -202,9 +203,9 @@ function on_eval_gui_decoder() {
         else {
             ch_list[spi_ch_list[i]] = spi_ch_list[i];
         }
-        instance_name += (spi_ch_list[i] + 1).toString();
+        instance_name += channel_id_of(spi_ch_list[i]);
         if (i < (spi_ch_list.length - 1)) {
-            instance_name += ",";
+            instance_name += ", ";
         }
     }
 
@@ -1105,4 +1106,14 @@ function check_api_version() {
     else {
         return true;
     }
+}
+
+// The channel as the interface names it ("CH B1" on an SP1000G); v3 has no get_channel_id.
+function channel_id_of(ch)
+{
+    if (typeof ScanaStudio.get_channel_id === "function")
+    {
+        return ScanaStudio.get_channel_id(ch);
+    }
+    return "CH" + (Number(ch) + 1);
 }

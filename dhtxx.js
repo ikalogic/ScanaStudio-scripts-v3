@@ -6,13 +6,14 @@ The technology of a dedicated digital modules collection and the temperature and
 The sensor includes a resistive sense of wet component and an NTC temperature measurement device, and is connected with a high-performance 8-bit microcontroller.
 DHT22 has a larger range of temperature.
 </DESCRIPTION>
-<VERSION> 0.26 </VERSION>
+<VERSION> 0.27 </VERSION>
 <AUTHOR_NAME>  Nicolas BASTIT </AUTHOR_NAME>
 <AUTHOR_URL> n.bastit@ikalogic.com </AUTHOR_URL>
 <COPYRIGHT> Copyright Nicolas BASTIT </COPYRIGHT>
 <LICENSE>  This code is distributed under the terms
 of the GNU General Public License GPLv3 </LICENSE>
 <RELEASE_NOTES>
+V0.27: The instance and its packets name the channel as the device names it (CH B1 on an SP1000G, ScanaStudio v6).
 V0.26: fixed builder and added graphic display.
 V0.25: added sample points and hex view data.
 V0.24: fixed enforce timing constraint option.
@@ -141,7 +142,7 @@ function reload_dec_gui_values()
     graph_hum = ScanaStudio.gui_get_value("graph_hum");
     tab_vac_id.push(0);
     tab_vac_id.push(0);
-    ScanaStudio.set_script_instance_name(DHTxx.device_name + " on CH" + (ScanaStudio.gui_get_value("ch")+1).toString());
+    ScanaStudio.set_script_instance_name(DHTxx.device_name + " on " + channel_id_of(ScanaStudio.gui_get_value("ch")));
 }
 
 function on_eval_gui_decoder()
@@ -196,7 +197,7 @@ function on_decode_signals(resume)
                         last_trs.sample_index,
                         trs.sample_index,
                         DHTxx.device_name,
-                        "CH" + (channel + 1),
+                        channel_id_of(channel),
                         "#0000FF",
                         "#8080FF");
 
@@ -217,7 +218,7 @@ function on_decode_signals(resume)
                         last_trs.sample_index,
                         trs.sample_index,
                         DHTxx.device_name,
-                        "CH" + (channel + 1),
+                        channel_id_of(channel),
                         "#0000FF",
                         "#8080FF");
 
@@ -809,4 +810,14 @@ function dec_to_str (dec, prefix)
 
     str += dec.toString(16).toUpperCase();
     return str;
+}
+
+// The channel as the interface names it ("CH B1" on an SP1000G); v3 has no get_channel_id.
+function channel_id_of(ch)
+{
+    if (typeof ScanaStudio.get_channel_id === "function")
+    {
+        return ScanaStudio.get_channel_id(ch);
+    }
+    return "CH" + (Number(ch) + 1);
 }

@@ -3,13 +3,14 @@
 <DESCRIPTION>
 Adressable RGB LED chipsets (WS281x, SK68xx, APA104, Wurth WL-ICLED, ...)
 </DESCRIPTION>
-<VERSION> 0.13 </VERSION>
+<VERSION> 0.14 </VERSION>
 <AUTHOR_NAME>  Vladislav Kosinov, Nicolas BASTIT </AUTHOR_NAME>
 <AUTHOR_URL> v.kosinov@ikalogic.com </AUTHOR_URL>
 <HELP_URL> https://github.com/ikalogic/ScanaStudio-scripts-v3/wiki </HELP_URL>
 <COPYRIGHT> Copyright 2019 Ikalogic SAS </COPYRIGHT>
 <LICENSE> This code is distributed under the terms of the GNU General Public License GPLv3 </LICENSE>
 <RELEASE_NOTES>
+v0.14: Names the instance after its channel as the device names it (CH B1 on an SP1000G, ScanaStudio v6).
 v0.13: The last LED of a capture is decoded even when the capture ends before the reset does.
 v0.12: Offers to add the RGB LED decoder once the generator is added, preset with the generator's interface, channels and chipset (ScanaStudio v6).
 v0.11: Settings of a wizard page never shown (decoder added from the demo device) fall back to their defaults instead of failing.
@@ -1380,7 +1381,7 @@ function on_eval_gui_pattern_generator(page_number)
 {
     if (page_number == 1)
     {
-        ScanaStudio.set_script_instance_name("RGB LED generator on CH " + (Number(ScanaStudio.gui_get_value("ch")) + 1));
+        ScanaStudio.set_script_instance_name("RGB LED generator on " + channel_id_of(Number(ScanaStudio.gui_get_value("ch"))));
 
         if (Number(ScanaStudio.gui_get_value("interface")) == 1)
         {
@@ -1637,3 +1638,13 @@ ScanaStudio.BuilderObject =
         for (var i = 0; i < cycles; i++) this.put_clocked_bit(1);
     },
 };
+
+// The channel as the interface names it ("CH B1" on an SP1000G); v3 has no get_channel_id.
+function channel_id_of(ch)
+{
+    if (typeof ScanaStudio.get_channel_id === "function")
+    {
+        return ScanaStudio.get_channel_id(ch);
+    }
+    return "CH" + (Number(ch) + 1);
+}

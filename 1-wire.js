@@ -3,13 +3,14 @@
 <DESCRIPTION>
 1-Wire protocol analyzer. Decodes Reset, presence and byte fields.
 </DESCRIPTION>
-<VERSION> 0.19 </VERSION>
+<VERSION> 0.20 </VERSION>
 <AUTHOR_NAME> Vladislav Kosinov, Alexander Goomenyuk, Nicolas BASTIT </AUTHOR_NAME>
 <AUTHOR_URL> v.kosinov@ikalogic.com, emerg.reanimator@ikalogic.com </AUTHOR_URL>
 <HELP_URL> https://github.com/ikalogic/ScanaStudio-scripts-v3/wiki/1-Wire-bus-analyzer-documentation </HELP_URL>
 <COPYRIGHT> Copyright IKALOGIC SAS 2019 </COPYRIGHT>
 <LICENSE> This code is distributed under the terms of the GNU General Public License GPLv3 </LICENSE>
 <RELEASE_NOTES>
+v0.20: Names the instance after its channel as the device names it (CH B1 on an SP1000G, ScanaStudio v6).
 v0.19: The last frames of a capture are no longer lost after a SEARCH ROM (it waited for 192 bits) or after a ROM code (the data after it waited for 64 bits). The last reset and presence are shown. An unknown ROM command is no longer decoded as the last known one.
 v0.18: Fixed decoding stopping (or bits lost) when a slot straddles the end of the data received so far.
 v0.17: Offers to configure the 1-Wire trigger once added (ScanaStudio v6).
@@ -294,7 +295,7 @@ function on_draw_gui_decoder()
 //Evaluate decoder GUI
 function on_eval_gui_decoder()
 {
-	ScanaStudio.set_script_instance_name("1-Wire on CH " + (ScanaStudio.gui_get_value("g_ch") + 1).toString());
+	ScanaStudio.set_script_instance_name("1-Wire on " + channel_id_of(ScanaStudio.gui_get_value("g_ch")));
 
 	// ScanaStudio v6 offers to configure the 1-Wire trigger once the decoder is
 	// added; v3 has no such call and would stop this eval on a TypeError.
@@ -2277,3 +2278,13 @@ ScanaStudio.BuilderObject =
 		}
 	},
 };
+
+// The channel as the interface names it ("CH B1" on an SP1000G); v3 has no get_channel_id.
+function channel_id_of(ch)
+{
+    if (typeof ScanaStudio.get_channel_id === "function")
+    {
+        return ScanaStudio.get_channel_id(ch);
+    }
+    return "CH" + (Number(ch) + 1);
+}

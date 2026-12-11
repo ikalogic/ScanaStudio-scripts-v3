@@ -3,13 +3,14 @@
 <DESCRIPTION>
 I2C Temperature Sensors and Humidity Sensors decoder. Supported sensors : SHT20, SHT21, SHT25, STS21, HTU21A, HTU20D, HTU21D, HTU_3800, Si7006_A10, Si7020_A10, Si7021_A10, Si7013_A10
 </DESCRIPTION>
-<VERSION> 0.3 </VERSION>
+<VERSION> 0.4 </VERSION>
 <AUTHOR_NAME>  Ibrahim KAMAL </AUTHOR_NAME>
 <AUTHOR_URL> i.kamal@ikalogic.com </AUTHOR_URL>
 <HELP_URL> https://github.com/ikalogic/ScanaStudio-scripts-v3/wiki </HELP_URL>
 <COPYRIGHT> Copyright Ibrahim KAMAL </COPYRIGHT>
 <LICENSE>  This code is distributed under the terms of the GNU General Public License GPLv3 </LICENSE>
 <RELEASE_NOTES>
+V0.4: Packets name their channel as the device names it (CH B1 on an SP1000G, ScanaStudio v6).
 V0.3: Added option to filter high-frequency noise
 V0.2: Fixed bug : CMD not decoded after a Soft Reset
 V0.1: Ported from older decoders library (https://github.com/ikalogic/ScanaStudio-Decoders/blob/master/I2C_temp_hum_sens.js)
@@ -182,7 +183,7 @@ function process_i2c_item(item)
   {
     ScanaStudio.dec_item_add_content("START");
     ScanaStudio.dec_item_add_content("S");
-  	ScanaStudio.packet_view_add_packet(true, item.channel_index, item.start_sample_index, -1, "I2C Sensor", "CH" + (item.channel_index + 1), ScanaStudio.get_channel_color(item.channel_index), ScanaStudio.get_channel_color(item.channel_index));
+  	ScanaStudio.packet_view_add_packet(true, item.channel_index, item.start_sample_index, -1, "I2C Sensor", channel_id_of(item.channel_index), ScanaStudio.get_channel_color(item.channel_index), ScanaStudio.get_channel_color(item.channel_index));
   	ScanaStudio.packet_view_add_packet(false, item.channel_index, item.start_sample_index, item.end_sample_index, "Start", "", ScanaStudio.PacketColors.Wrap.Title, ScanaStudio.PacketColors.Wrap.Content);
 
     frame_state = I2C_FRAME.ADDRESS;
@@ -472,4 +473,14 @@ function get_value_rh (word)
   result = tmp - 6;
   result = Math.round(result * 100) / 100
 	return result
+}
+
+// The channel as the interface names it ("CH B1" on an SP1000G); v3 has no get_channel_id.
+function channel_id_of(ch)
+{
+    if (typeof ScanaStudio.get_channel_id === "function")
+    {
+        return ScanaStudio.get_channel_id(ch);
+    }
+    return "CH" + (Number(ch) + 1);
 }

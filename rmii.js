@@ -8,13 +8,14 @@ at 100 Mbps or 10 Mbps, in timing mode (REF_CLK captured on a channel) or state 
 payload (with IPv4/ARP summary) and verifies the Ethernet FCS (CRC32).
 Frames are counted per direction, with FCS and framing error statistics.
 </DESCRIPTION>
-<VERSION> 1.1 </VERSION>
+<VERSION> 1.2 </VERSION>
 <AUTHOR_NAME> Ibrahim KAMAL, Nicolas BASTIT </AUTHOR_NAME>
 <AUTHOR_URL> contact@ikalogic.com </AUTHOR_URL>
 <HELP_URL> https://github.com/ikalogic/ScanaStudio-scripts-v3/wiki/RMII-decoder-documentation </HELP_URL>
 <COPYRIGHT> Copyright IKALOGIC SAS </COPYRIGHT>
 <LICENSE> This code is distributed under the terms of the GNU General Public License GPLv3 </LICENSE>
 <RELEASE_NOTES>
+v1.2: Names the instance after its channels as the device names them (CH B1 on an SP1000G, ScanaStudio v6).
 v1.1: Offers to configure the RMII trigger once added (ScanaStudio v6).
 v1.0: Initial release: RX/TX/dual decoding, 10/100 Mbps, timing and state mode, FCS check, frame counting, demo builder and trigger helper.
 </RELEASE_NOTES>
@@ -174,10 +175,10 @@ function on_eval_gui_decoder(page_number) {
 
     var name = "RMII";
     if (mode != MODE_TX) {
-        name += " RX on CH" + (ScanaStudio.gui_get_value("ch_rxd0") + 1);
+        name += " RX on " + channel_id_of(ScanaStudio.gui_get_value("ch_rxd0"));
     }
     if (mode != MODE_RX) {
-        name += " TX on CH" + (ScanaStudio.gui_get_value("ch_txd0") + 1);
+        name += " TX on " + channel_id_of(ScanaStudio.gui_get_value("ch_txd0"));
     }
     ScanaStudio.set_script_instance_name(name);
     return "";
@@ -1282,4 +1283,14 @@ function check_api_version() {
     else {
         return true;
     }
+}
+
+// The channel as the interface names it ("CH B1" on an SP1000G); v3 has no get_channel_id.
+function channel_id_of(ch)
+{
+    if (typeof ScanaStudio.get_channel_id === "function")
+    {
+        return ScanaStudio.get_channel_id(ch);
+    }
+    return "CH" + (Number(ch) + 1);
 }

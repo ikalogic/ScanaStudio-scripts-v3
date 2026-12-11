@@ -3,7 +3,7 @@
 <DESCRIPTION>
 JTAG (named after the Joint Test Action Group which codified it) is an industry standard for verifying designs and testing printed circuit boards after manufacture.
 </DESCRIPTION>
-<VERSION> 0.44 </VERSION>
+<VERSION> 0.45 </VERSION>
 <AUTHOR_NAME>  Nicolas BASTIT </AUTHOR_NAME>
 <AUTHOR_URL> n.bastit@ikalogic.com </AUTHOR_URL>
 <COPYRIGHT> Copyright Nicolas BASTIT </COPYRIGHT>
@@ -11,6 +11,7 @@ JTAG (named after the Joint Test Action Group which codified it) is an industry 
 of the GNU General Public License GPLv3 </LICENSE>
 <HELP_URL> https://github.com/ikalogic/ScanaStudio-scripts-v3/wiki </HELP_URL>
 <RELEASE_NOTES>
+V0.45: Names the instance after its channels as the device names them (CH B1 on an SP1000G, ScanaStudio v6).
 V0.44: Fixed TCK's initial level being decoded as a clock edge at sample 0.
 V0.43: Fixed demo signals failing before the first decoding.
 V0.42: Fixed the EXIT1-DR state item placing its sample point at sample 0.
@@ -120,10 +121,10 @@ function on_eval_gui_decoder()
         {
             ch_list[jtag_ch_list[i]] = jtag_ch_list[i];
         }
-        instance_name += (jtag_ch_list[i] + 1).toString();
+        instance_name += channel_id_of(jtag_ch_list[i]);
         if (i < (jtag_ch_list.length-1))
         {
-            instance_name += ",";
+            instance_name += ", ";
         }
     }
 
@@ -1528,3 +1529,13 @@ ScanaStudio.BuilderObject = {
         this.choose_state_machine_mode(ENUM_EXIT_1_DR);
     }
 };
+
+// The channel as the interface names it ("CH B1" on an SP1000G); v3 has no get_channel_id.
+function channel_id_of(ch)
+{
+    if (typeof ScanaStudio.get_channel_id === "function")
+    {
+        return ScanaStudio.get_channel_id(ch);
+    }
+    return "CH" + (Number(ch) + 1);
+}

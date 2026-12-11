@@ -3,13 +3,14 @@
 <DESCRIPTION>
 Decode most of NMEA 2000 PGN.
 </DESCRIPTION>
-<VERSION> 0.4 </VERSION>
+<VERSION> 0.5 </VERSION>
 <AUTHOR_NAME> Corentin MARAVAT, Nicolas BASTIT </AUTHOR_NAME>
 <AUTHOR_URL> contact@ikalogic.com </AUTHOR_URL>
 <HELP_URL> https://github.com/ikalogic/ScanaStudio-scripts-v3/wiki </HELP_URL>
 <COPYRIGHT> Copyright Ikalogic SAS </COPYRIGHT>
 <LICENSE> This code is distributed under the terms of the GNU General Public License GPLv3 </LICENSE>
 <RELEASE_NOTES>
+V0.5: Packets name their channel as the device names it (CH B1 on an SP1000G, ScanaStudio v6).
 V0.4:  Fixed two Data packets starting at sample 0 (COG & SOG rapid update, GNSS DOPs).
 V0.3:  Offers to configure the NMEA 2000 trigger once added (ScanaStudio v6).
 V0.2:  Decodes while the capture is running, not only the data present at the first call.
@@ -156,7 +157,7 @@ function on_decode_signals(resume)
                   can_items[i].start_sample_index,
                   can_items[i].end_sample_index,
                   "NMEA 2000",
-                  "CH" + (can_items[i].channel_index + 1),
+                  channel_id_of(can_items[i].channel_index),
                   ScanaStudio.get_channel_color(can_items[i].channel_index),
                   ScanaStudio.get_channel_color(can_items[i].channel_index));
               // Packet View
@@ -20878,3 +20879,13 @@ function get_fast_packet_total_byte(pgn_value)
 //------------------------------------------------------------------------------------------------------------------------------------------//
 //                                                END NMEA_2000 Usefull Functions                                                           //
 //------------------------------------------------------------------------------------------------------------------------------------------//
+
+// The channel as the interface names it ("CH B1" on an SP1000G); v3 has no get_channel_id.
+function channel_id_of(ch)
+{
+    if (typeof ScanaStudio.get_channel_id === "function")
+    {
+        return ScanaStudio.get_channel_id(ch);
+    }
+    return "CH" + (Number(ch) + 1);
+}

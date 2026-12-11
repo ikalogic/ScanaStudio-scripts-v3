@@ -3,13 +3,14 @@
 <DESCRIPTION>
 System Management Bus (SMBus) protocol analyzer.
 </DESCRIPTION>
-<VERSION> 0.6 </VERSION>
+<VERSION> 0.7 </VERSION>
 <AUTHOR_NAME>  Ibrahim KAMAL </AUTHOR_NAME>
 <AUTHOR_URL> i.kamal@ikalogic.com </AUTHOR_URL>
 <HELP_URL> https://github.com/ikalogic/ScanaStudio-scripts-v3/wiki </HELP_URL>
 <COPYRIGHT> Copyright Ibrahim KAMAL </COPYRIGHT>
 <LICENSE>  This code is distributed under the terms of the GNU General Public License GPLv3 </LICENSE>
 <RELEASE_NOTES>
+V0.7: Packets name their channel as the device names it (CH B1 on an SP1000G, ScanaStudio v6).
 V0.6: Added option to filter high-frequency noise
 V0.5: Added packet and hex views
 V0.3: Added dec_item_end() for each dec_item_new()
@@ -122,7 +123,7 @@ function process_sm_item(item)
   {
     ScanaStudio.dec_item_add_content("START");
     ScanaStudio.dec_item_add_content("S");
-	ScanaStudio.packet_view_add_packet(true, item.channel_index, item.start_sample_index, -1, "SMBUS", "CH" + (item.channel_index + 1),
+	ScanaStudio.packet_view_add_packet(true, item.channel_index, item.start_sample_index, -1, "SMBUS", channel_id_of(item.channel_index),
 									   ScanaStudio.get_channel_color(item.channel_index), ScanaStudio.get_channel_color(item.channel_index));
 	ScanaStudio.packet_view_add_packet(false, item.channel_index, item.start_sample_index, item.end_sample_index, "Start", "",
 									   ScanaStudio.PacketColors.Wrap.Title, ScanaStudio.PacketColors.Wrap.Content);
@@ -437,4 +438,14 @@ function crc8_calc(inData )
 	}
 
 	crc = ( data >> 8 ) & 0xFF;
+}
+
+// The channel as the interface names it ("CH B1" on an SP1000G); v3 has no get_channel_id.
+function channel_id_of(ch)
+{
+    if (typeof ScanaStudio.get_channel_id === "function")
+    {
+        return ScanaStudio.get_channel_id(ch);
+    }
+    return "CH" + (Number(ch) + 1);
 }
